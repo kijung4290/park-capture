@@ -142,6 +142,28 @@ namespace ParkCapture
                 });
                 Test("Wide images above 4K keep their full width", delegate
                 { using (var b = Pattern(5201, 111)) using (var r = Renderer.Render(b, new[] { new Mark { Kind = Tool.Rectangle, X1 = 5100, Y1 = 20, X2 = 5180, Y2 = 80 } })) Assert(r.Size == new Size(5201, 111), "Wide capture resized"); });
+                Test("Capture overlay matches source pixels at 100%, 125%, 150%, 175% and 200% scaling", delegate
+                {
+                    using (var source = Pattern(121, 81))
+                    {
+                        foreach (float dpi in new[] { 96f, 120f, 144f, 168f, 192f })
+                        {
+                            using (var target = new Bitmap(source.Width, source.Height))
+                            {
+                                target.SetResolution(dpi, dpi);
+                                using (var graphics = Graphics.FromImage(target))
+                                {
+                                    graphics.Clear(Color.Magenta);
+                                    CaptureOverlay.PaintScreen(graphics, source);
+                                }
+                                for (int y = 0; y < target.Height; y++)
+                                    for (int x = 0; x < target.Width; x++)
+                                        Assert(target.GetPixel(x, y).ToArgb() == source.GetPixel(x, y).ToArgb(),
+                                            "Overlay pixel differs at " + x + ", " + y + " on " + dpi + " DPI");
+                            }
+                        }
+                    }
+                });
                 if (Environment.GetEnvironmentVariable("PARKCAPTURE_HEADLESS_TESTS") == "1") report.Add("SKIP Physical screen capture: headless CI; tested locally with an interactive display");
                 else Test("Physical screen capture has requested dimensions", delegate
                 { var screen = System.Windows.Forms.Screen.PrimaryScreen.Bounds; using (var b = Native.ScreenBitmap(new Rectangle(screen.X + 10, screen.Y + 10, 64, 48))) Assert(b.Size == new Size(64, 48), "Screen capture wrong size"); });

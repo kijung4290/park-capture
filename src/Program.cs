@@ -98,6 +98,7 @@ namespace ParkCapture
 
     internal static class Native
     {
+        internal const uint SwpNoZOrder = 0x0004, SwpNoActivate = 0x0010;
         [StructLayout(LayoutKind.Sequential)] internal struct RECT { public int Left, Top, Right, Bottom; public Rectangle Rectangle { get { return Rectangle.FromLTRB(Left, Top, Right, Bottom); } } }
         internal delegate bool EnumProc(IntPtr window, IntPtr param);
         [DllImport("user32.dll")] internal static extern bool SetProcessDPIAware();
@@ -114,6 +115,7 @@ namespace ParkCapture
         [DllImport("dwmapi.dll")] internal static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out RECT rect, int size);
         [DllImport("dwmapi.dll")] internal static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
         [DllImport("user32.dll")] internal static extern bool SetWindowDisplayAffinity(IntPtr window, uint affinity);
+        [DllImport("user32.dll")] internal static extern bool SetWindowPos(IntPtr window, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] internal static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, string lParam);
         internal static Bitmap ScreenBitmap(Rectangle bounds)
         {

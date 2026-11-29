@@ -121,8 +121,11 @@ namespace ParkCapture
                     {
                         overlay.BeginInvoke(new Action(delegate
                         {
-                            Point a = overlay.PointToClient(region.Location), b = new Point(a.X + region.Width, a.Y + region.Height);
-                            Mouse(overlay, "OnMouseDown", a); Mouse(overlay, "OnMouseMove", b); Mouse(overlay, "OnMouseUp", b); Key(overlay, Keys.Enter);
+                            Assert(overlay.RectangleToScreen(overlay.ClientRectangle) == SystemInformation.VirtualScreen,
+                                "Overlay client pixels do not cover the virtual desktop");
+                            Point a = overlay.PointToClient(region.Location);
+                            Point b = overlay.PointToClient(new Point(region.Right, region.Bottom));
+                            Mouse(overlay, "OnMouseDown", b); Mouse(overlay, "OnMouseMove", a); Mouse(overlay, "OnMouseUp", a); Key(overlay, Keys.Enter);
                         }));
                     };
                     Assert(overlay.ShowDialog(form) == DialogResult.OK && overlay.SelectedScreen == region, "Capture screen coordinates differ");

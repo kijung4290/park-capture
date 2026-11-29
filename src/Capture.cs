@@ -46,8 +46,40 @@ namespace ParkCapture
             FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.Manual; AutoScaleMode = AutoScaleMode.None;
             Bounds = desktop; TopMost = true; ShowInTaskbar = false; KeyPreview = true; DoubleBuffered = true; Cursor = Cursors.Cross;
             Text = "박주임 캡처 - 영역 선택";
-            cursor = PointToClient(Control.MousePosition); UpdateHover();
-            Shown += delegate { Bounds = desktop; Activate(); Focus(); };
+        }
+        protected override void OnLoad(EventArgs e)
+        {
+            // The client area must cover the same physical pixels as the frozen desktop.
+            Native.SetWindowPos(Handle, IntPtr.Zero, desktop.X, desktop.Y, desktop.Width, desktop.Height,
+                Native.SwpNoZOrder | Native.SwpNoActivate);
+            Point mouse = Control.MousePosition;
+            cursor = new Point(mouse.X - desktop.X, mouse.Y - desktop.Y);
+            UpdateHover();
+            base.OnLoad(e);
+        }
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            Activate();
+            Focus();
+        }
+        protected override void OnDpiChanged(DpiChangedEventArgs e)
+        {
+            // Keep the overlay aligned to the captured pixels across monitor DPIs.
+            e.Cancel = true;
+            base.OnDpiChanged(e);
+        }
+        internal static void PaintScreen(Graphics graphics, Bitmap bitmap)
+        {
+            var pixels = new Rectangle(Point.Empty, bitmap.Size);
+            GraphicsState state = graphics.Save();
+            try
+            {
+                graphics.PageUnit = GraphicsUnit.Pixel;
+                graphics.InterpolationMode = InterpolationMode.NearestNeighbor;
+                graphics.DrawImage(bitmap, pixels, pixels, GraphicsUnit.Pixel);
+            }
+            finally { graphics.Restore(state); }
         }
         private void UpdateHover()
         {
@@ -115,7 +147,7 @@ namespace ParkCapture
         }
         protected override void OnPaint(PaintEventArgs e)
         {
-            var g = e.Graphics; g.DrawImageUnscaled(screen, 0, 0);
+            var g = e.Graphics; PaintScreen(g, screen);
             Rectangle r = selection.IsEmpty ? hover : selection;
             using (var region = new Region(new Rectangle(Point.Empty, screen.Size))) using (var shade = new SolidBrush(Color.FromArgb(132, 10, 20, 38)))
             { if (!r.IsEmpty) region.Exclude(r); g.FillRegion(shade, region); }
