@@ -12,12 +12,19 @@ namespace ParkCapture
         private readonly System.Windows.Forms.Timer updateTimer = new System.Windows.Forms.Timer { Interval = 6 * 60 * 60 * 1000 };
         private bool checkingUpdate, updateInstalling;
         private AvailableUpdate pendingUpdate;
+        private bool CanAutoInstall
+        {
+            get { return settings.AutoUpdate && !Visible && Enabled && !quitting && !capturing && recorder == null; }
+        }
         private void InitializeUpdates()
         {
             if (Program.Demo) return;
             updateTimer.Tick += async delegate { if (settings.AutoUpdate) await CheckForUpdates(false); };
             updateTimer.Start();
-            Activated += async delegate { if (pendingUpdate != null && !checkingUpdate && !updateInstalling) await CheckForUpdates(false); };
+            if (Updates.IsInstalled)
+                VisibleChanged += async delegate { if (!Visible && pendingUpdate != null && CanAutoInstall) await CheckForUpdates(false); };
+            else
+                Activated += async delegate { if (settings.AutoUpdate && pendingUpdate != null) await CheckForUpdates(false); };
             BeginInvoke(new Action(async delegate { await Task.Delay(3000); if (!IsDisposed && settings.AutoUpdate) await CheckForUpdates(false); }));
         }
         private async Task CheckForUpdates(bool manual)
@@ -40,15 +47,24 @@ namespace ParkCapture
                     return;
                 }
                 pendingUpdate = update;
+                if (!manual && Updates.IsInstalled)
+                {
+                    if (!CanAutoInstall) return;
+                    string stage;
+                    using (var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5)))
+                        stage = await Updates.Prepare(update, timeout.Token, null);
+                    if (IsDisposed || !CanAutoInstall || !SaveCurrent()) { Updates.Discard(stage); return; }
+                    updateInstalling = true;
+                    RestartAfterUpdate(stage, true);
+                    return;
+                }
                 if (capturing || recorder != null || (!Visible && !manual)) return;
                 updateInstalling = true;
                 using (var dialog = new UpdateDialog(update))
                 {
                     if (dialog.ShowDialog(this) != DialogResult.OK) { pendingUpdate = null; return; }
                     if (!SaveCurrent()) return;
-                    Updates.Apply(dialog.PreparedStage);
-                    quitting = true; Close();
-                    if (!IsDisposed) quitting = false;
+                    RestartAfterUpdate(dialog.PreparedStage, false);
                 }
             }
             catch (OperationCanceledException) { if (manual && !IsDisposed) MessageBox.Show(this, Words.T("업데이트 확인 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.", "The update check timed out. Try again later."), Text); }
@@ -58,6 +74,14 @@ namespace ParkCapture
                 try { File.AppendAllText(System.IO.Path.Combine(Program.DataDir, "update.log"), DateTime.UtcNow.ToString("s") + " " + error.Message + Environment.NewLine); } catch { }
             }
             finally { checkingUpdate = false; updateInstalling = false; }
+        }
+        private void RestartAfterUpdate(string stage, bool startInTray)
+        {
+            try { Updates.Apply(stage, startInTray); }
+            catch { Updates.Discard(stage); throw; }
+            quitting = true;
+            Close();
+            if (!IsDisposed) quitting = false;
         }
     }
     internal sealed class UpdateDialog : Form

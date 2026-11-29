@@ -27,6 +27,7 @@ namespace ParkCapture
         private string selectedVideo;
         private RecordingForm recorder;
         internal string PreviewPath;
+        internal bool StartInTray;
         internal MainForm()
         {
             settings = Settings.Load(); Words.English = settings.Language == "en";
@@ -53,6 +54,7 @@ namespace ParkCapture
                 InitializeUpdates();
                 if (Program.Demo) CreateDemo();
                 else if (library.Items.Count > 0) { library.Items[0].Selected = true; OpenFile((string)library.Items[0].Tag); }
+                if (StartInTray) Hide();
                 if (PreviewPath != null)
                 {
                     var previewTimer = new Timer { Interval = 900 };
@@ -422,7 +424,10 @@ namespace ParkCapture
             var ffmpeg = new TextBox { Text = current.FFmpegPath, Bounds = new Rectangle(22, 278, 452, 28), AccessibleName = "FFmpeg path" };
             var ffBrowse = Style.Button(Words.T("찾기", "Browse"), delegate { using (var d = new OpenFileDialog { Filter = "FFmpeg|ffmpeg.exe" }) if (d.ShowDialog(this) == DialogResult.OK) ffmpeg.Text = d.FileName; }); ffBrowse.Location = new Point(486, 274);
             var note = new Label { Text = Words.T("비워 두면 tools 폴더와 PATH에서 자동으로 찾습니다. 언어는 재실행 시 적용됩니다.", "Blank: search tools folder and PATH. Language applies after restart."), Bounds = new Rectangle(22, 314, 555, 40), ForeColor = Color.DimGray, Font = Style.Font(9) };
-            var automatic = new CheckBox { Text = Words.T("새 버전 자동 확인 (시작 시 · 이후 6시간마다)", "Check for updates automatically (startup and every 6 hours)"), Checked = current.AutoUpdate, Bounds = new Rectangle(22, 359, 555, 28) };
+            string updateLabel = Updates.IsInstalled
+                ? Words.T("자동 업데이트 (알림 영역에서 대기할 때 설치)", "Install updates automatically while in the tray")
+                : Words.T("새 버전 자동 확인 (시작 시 · 이후 6시간마다)", "Check for updates automatically (startup and every 6 hours)");
+            var automatic = new CheckBox { Text = updateLabel, Checked = current.AutoUpdate, Bounds = new Rectangle(22, 359, 555, 28) };
             var startup = new CheckBox { Text = Words.T("Windows 시작 시 자동 실행 (로그인할 때)", "Start automatically when signing in to Windows"), Checked = current.StartWithWindows, Bounds = new Rectangle(22, 395, 555, 28), AccessibleName = "Windows 시작 시 자동 실행 / Start with Windows" };
             var save = Style.Button(Words.T("저장", "Save"), delegate
             {

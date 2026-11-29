@@ -11,10 +11,11 @@ namespace ParkCapture.Updater
         [STAThread]
         private static int Main(string[] args)
         {
-            string target = null, stage = null; bool parentExited = false;
+            string target = null, stage = null; bool parentExited = false, startInTray = false;
             try
             {
-                if (args.Length != 4) throw new ArgumentException("This helper is started by Park Capture.");
+                startInTray = args.Length == 5 && args[4] == "--tray";
+                if (args.Length != 4 && !startInTray) throw new ArgumentException("This helper is started by Park Capture.");
                 stage = Path.GetFullPath(args[0]); target = Path.GetFullPath(args[1]);
                 int parentId = int.Parse(args[2]); long parentStarted = long.Parse(args[3]);
                 var manifest = UpdatePackage.Read(File.ReadAllBytes(Path.Combine(stage, "update.json")), Convert.FromBase64String(File.ReadAllText(Path.Combine(stage, "update.json.sig"))), UpdatePackage.PublicKey);
@@ -32,17 +33,18 @@ namespace ParkCapture.Updater
                 string app = Path.Combine(target, "ParkCapture.exe");
                 if (File.Exists(app) && UpdatePackage.ParseVersion(manifest.version) <= new Version(System.Reflection.AssemblyName.GetAssemblyName(app).Version.ToString(3))) throw new InvalidDataException("이미 설치된 버전보다 오래된 업데이트입니다.");
                 UpdateInstaller.Install(extracted, target, Path.Combine(stage, "backup"));
-                Start(target); return 0;
+                try { UpdateInstaller.RecordInstalledVersion(target, manifest.version); } catch { }
+                Start(target, startInTray); return 0;
             }
             catch (Exception error)
             {
                 try { if (stage != null) File.WriteAllText(Path.Combine(stage, "error.txt"), error.ToString()); } catch { }
                 MessageBox.Show("업데이트를 완료하지 못했습니다.\n" + error.Message + "\n\n기존 파일 백업과 오류 기록: " + stage, "박주임 캡처 업데이트", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                if (parentExited && target != null) try { Start(target); } catch { }
+                if (parentExited && target != null) try { Start(target, startInTray); } catch { }
                 return 1;
             }
         }
-        private static void Start(string target)
-        { Process.Start(new ProcessStartInfo(Path.Combine(target, "ParkCapture.exe")) { UseShellExecute = false, WorkingDirectory = target }); }
+        private static void Start(string target, bool startInTray)
+        { Process.Start(new ProcessStartInfo(Path.Combine(target, "ParkCapture.exe"), startInTray ? "--tray" : "") { UseShellExecute = false, WorkingDirectory = target }); }
     }
 }

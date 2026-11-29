@@ -1,11 +1,33 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using Microsoft.Win32;
 
 namespace ParkCapture.UpdateSupport
 {
     internal static class UpdateInstaller
     {
+        private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\ParkCapture_is1";
+
+        internal static bool IsInstalled(string directory)
+        {
+            using (var key = Registry.CurrentUser.OpenSubKey(UninstallKey))
+            {
+                string location = key == null ? null : key.GetValue("InstallLocation") as string;
+                return location != null && string.Equals(location.TrimEnd(Path.DirectorySeparatorChar),
+                    directory.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
+        internal static void RecordInstalledVersion(string directory, string version)
+        {
+            if (!IsInstalled(directory)) return;
+            using (var key = Registry.CurrentUser.OpenSubKey(UninstallKey, true))
+            {
+                if (key != null) key.SetValue("DisplayVersion", version);
+            }
+        }
+
         internal static void CheckWritable(string directory)
         {
             string probe = Path.Combine(directory, ".parkcapture-write-" + Guid.NewGuid().ToString("N"));

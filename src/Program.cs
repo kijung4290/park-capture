@@ -48,7 +48,14 @@ namespace ParkCapture
                 if (!first) { MessageBox.Show("박주임 캡처가 이미 실행 중입니다. 알림 영역의 아이콘을 눌러 주세요.", "박주임 캡처"); return 0; }
                 Directory.CreateDirectory(DataDir);
                 Application.ThreadException += delegate(object sender, ThreadExceptionEventArgs e) { Report(e.Exception); };
-                try { var main = new MainForm(); if (preview) main.PreviewPath = args[1]; Application.Run(main); return 0; }
+                try
+                {
+                    var main = new MainForm();
+                    if (preview) main.PreviewPath = args[1];
+                    main.StartInTray = args.Length == 1 && args[0] == "--tray";
+                    Application.Run(main);
+                    return 0;
+                }
                 catch (Exception e) { Report(e); return 1; }
             }
         }

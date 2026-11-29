@@ -24,6 +24,7 @@ namespace ParkCapture
         internal const string Repository = "kijung4290/park-capture";
         internal const string ReleasesUrl = "https://github.com/" + Repository + "/releases";
         internal static string CurrentVersion { get { return Assembly.GetExecutingAssembly().GetName().Version.ToString(3); } }
+        internal static bool IsInstalled { get { return UpdateInstaller.IsInstalled(AppDomain.CurrentDomain.BaseDirectory); } }
         private static readonly HttpClient client = CreateClient();
         private static HttpClient CreateClient()
         {
@@ -81,20 +82,29 @@ namespace ParkCapture
         {
             string target = AppDomain.CurrentDomain.BaseDirectory; UpdateInstaller.CheckWritable(target);
             string stage = Path.Combine(Program.DataDir, "Updates", Guid.NewGuid().ToString("N")); Directory.CreateDirectory(stage);
-            byte[] bytes = await Download(update.PackageUrl, update.Manifest.size, token, progress).ConfigureAwait(false);
-            string package = Path.Combine(stage, update.Manifest.asset); File.WriteAllBytes(package, bytes);
-            UpdatePackage.Verify(package, update.Manifest);
-            File.WriteAllBytes(Path.Combine(stage, "update.json"), update.ManifestBytes);
-            File.WriteAllText(Path.Combine(stage, "update.json.sig"), Convert.ToBase64String(update.Signature));
-            // Run the already-installed helper, never a helper from an unverified download.
-            File.Copy(Path.Combine(target, "ParkCapture.Updater.exe"), Path.Combine(stage, "ParkCapture.Updater.exe"));
-            return stage;
+            try
+            {
+                byte[] bytes = await Download(update.PackageUrl, update.Manifest.size, token, progress).ConfigureAwait(false);
+                string package = Path.Combine(stage, update.Manifest.asset); File.WriteAllBytes(package, bytes);
+                UpdatePackage.Verify(package, update.Manifest);
+                File.WriteAllBytes(Path.Combine(stage, "update.json"), update.ManifestBytes);
+                File.WriteAllText(Path.Combine(stage, "update.json.sig"), Convert.ToBase64String(update.Signature));
+                // Run the already-installed helper, never a helper from an unverified download.
+                File.Copy(Path.Combine(target, "ParkCapture.Updater.exe"), Path.Combine(stage, "ParkCapture.Updater.exe"));
+                return stage;
+            }
+            catch { Discard(stage); throw; }
         }
-        internal static void Apply(string stage)
+        internal static void Discard(string stage)
+        {
+            try { Directory.Delete(stage, true); } catch { }
+        }
+        internal static void Apply(string stage, bool startInTray)
         {
             using (var parent = Process.GetCurrentProcess())
             {
                 string args = MainForm.Quote(stage) + " " + MainForm.Quote(AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar)) + " " + parent.Id + " " + parent.StartTime.ToUniversalTime().Ticks;
+                if (startInTray) args += " --tray";
                 Process.Start(new ProcessStartInfo(Path.Combine(stage, "ParkCapture.Updater.exe"), args) { UseShellExecute = false, WorkingDirectory = stage, CreateNoWindow = true });
             }
         }

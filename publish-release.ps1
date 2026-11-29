@@ -3,7 +3,12 @@ $ErrorActionPreference = 'Stop'
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid release version.' }
 $releaseTag = "v$Version"
 $releaseRepo = 'kijung4290/park-capture'
-$releaseAssets = @((Join-Path $PSScriptRoot "dist\ParkCapture-$Version-portable.zip"), (Join-Path $PSScriptRoot 'dist\update.json'), (Join-Path $PSScriptRoot 'dist\update.json.sig'))
+$releaseAssets = @(
+    (Join-Path $PSScriptRoot "dist\ParkCapture-$Version-setup.exe"),
+    (Join-Path $PSScriptRoot "dist\ParkCapture-$Version-portable.zip"),
+    (Join-Path $PSScriptRoot 'dist\update.json'),
+    (Join-Path $PSScriptRoot 'dist\update.json.sig')
+)
 foreach ($releaseAsset in $releaseAssets) { if (-not (Test-Path -LiteralPath $releaseAsset)) { throw "Missing release asset: $releaseAsset" } }
 $releaseList = gh release list --repo $releaseRepo --limit 100 --json tagName,isDraft | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0) { throw 'Could not read repository releases.' }
