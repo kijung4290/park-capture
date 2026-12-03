@@ -16,7 +16,9 @@ namespace ParkCapture
         private Editor editor;
         private Document doc;
         private CaptureList library;
-        private ImageList thumbnails;
+        private sealed class Thumb { internal DateTime Stamp; internal Bitmap Image; }
+        // Thumbnails keyed by capture path, reused while the file and its preview are unchanged.
+        private readonly Dictionary<string, Thumb> thumbs = new Dictionary<string, Thumb>(StringComparer.OrdinalIgnoreCase);
         private Label status, title, count;
         private ComboBox filter;
         private readonly Dictionary<Tool, Button> toolButtons = new Dictionary<Tool, Button>();
@@ -134,10 +136,11 @@ namespace ParkCapture
                 doc.Save();
                 string projectDir = Storage.ProjectDir(doc.PathName);
                 // Save a small preview without changing the original capture.
-                using (var rendered = doc.Render()) using (var thumb = MakeThumb(rendered))
+                using (var rendered = doc.Render())
                 {
-                    Storage.Export(thumb, Path.Combine(projectDir, "preview.png"));
-                    foreach (ListViewItem item in library.Items) if ((string)item.Tag == doc.PathName && item.ImageIndex >= 0 && item.ImageIndex < thumbnails.Images.Count) thumbnails.Images[item.ImageIndex] = thumb;
+                    var thumb = MakeThumb(rendered);
+                    try { Storage.Export(thumb, Path.Combine(projectDir, "preview.png")); } catch { thumb.Dispose(); throw; }
+                    StoreThumb(doc.PathName, thumb);
                     library.Invalidate();
                 }
                 UpdateStatus(); return true;
@@ -166,7 +169,7 @@ namespace ParkCapture
         {
             try
             {
-                Directory.CreateDirectory(settings.Folder); loading = true; library.BeginUpdate(); library.Items.Clear(); library.Groups.Clear(); thumbnails.Images.Clear();
+                Directory.CreateDirectory(settings.Folder); loading = true; library.BeginUpdate(); library.Items.Clear(); library.Groups.Clear();
                 string[] groupNames = { Words.T("오늘", "Today"), Words.T("어제", "Yesterday"), Words.T("최근 7일", "Last 7 days"), Words.T("이전", "Earlier") };
                 foreach (string group in groupNames) library.Groups.Add(new ListViewGroup(group));
                 var files = new DirectoryInfo(settings.Folder).EnumerateFiles().Where(f => IsImage(f.FullName) || f.Extension.Equals(".mp4", StringComparison.OrdinalIgnoreCase)).OrderByDescending(f => f.LastWriteTime).ToList();
@@ -179,12 +182,16 @@ namespace ParkCapture
                     if (query.Length > 0 && f.Name.IndexOf(query, StringComparison.CurrentCultureIgnoreCase) < 0 && f.LastWriteTime.ToString("yyyy.MM.dd HH:mm:ss").IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0) continue;
                     // Thumbnails are bounded; captures remain on disk and are all counted below.
                     if (shown >= 500) break;
-                    using (var thumb = LoadThumb(f.FullName, video)) thumbnails.Images.Add(thumb);
+                    DateTime stamp = ThumbStamp(f.FullName); Thumb cached;
+                    if (!thumbs.TryGetValue(f.FullName, out cached) || cached.Stamp != stamp) StoreThumb(f.FullName, LoadThumb(f.FullName, video));
                     int days = (DateTime.Today - f.LastWriteTime.Date).Days;
-                    var item = new ListViewItem(f.LastWriteTime.ToString("MM.dd  HH:mm:ss") + (video ? "  MP4" : ""), shown) { Tag = f.FullName, ToolTipText = f.Name, Group = library.Groups[days <= 0 ? 0 : days == 1 ? 1 : days < 7 ? 2 : 3] };
+                    var item = new ListViewItem(f.LastWriteTime.ToString("MM.dd  HH:mm:ss") + (video ? "  MP4" : "")) { Tag = f.FullName, ToolTipText = f.Name, Group = library.Groups[days <= 0 ? 0 : days == 1 ? 1 : days < 7 ? 2 : 3] };
                     library.Items.Add(item); if (string.Equals(f.FullName, select, StringComparison.OrdinalIgnoreCase)) item.Selected = true;
                     shown++;
                 }
+                // Forget thumbnails of captures that were deleted or moved out of the folder.
+                var existing = new HashSet<string>(files.Select(f => f.FullName), StringComparer.OrdinalIgnoreCase);
+                foreach (string gone in thumbs.Keys.Where(k => !existing.Contains(k)).ToList()) { thumbs[gone].Image.Dispose(); thumbs.Remove(gone); }
                 count.Text = Words.T("보관함", "Library") + "  " + shown;
                 if (files.Count > 500) SetStatus(Words.T("최근 500개 표시 · 이전 파일은 저장 폴더에서 열 수 있습니다.", "Showing latest 500 · Older files are available in the folder."));
                 if (library.SelectedItems.Count > 0) library.SelectedItems[0].EnsureVisible();
@@ -193,6 +200,18 @@ namespace ParkCapture
             finally { library.EndUpdate(); loading = false; }
         }
         private static bool IsImage(string path) { string ext = Path.GetExtension(path).ToLowerInvariant(); return new[] { ".png", ".jpg", ".jpeg", ".bmp", ".gif" }.Contains(ext); }
+        private Image ThumbnailOf(string path) { Thumb thumb; return path != null && thumbs.TryGetValue(path, out thumb) ? thumb.Image : null; }
+        private static DateTime ThumbStamp(string path)
+        {
+            // The edited preview is newer than the original once annotations are saved.
+            DateTime file = File.GetLastWriteTimeUtc(path), preview = File.GetLastWriteTimeUtc(Path.Combine(Storage.ProjectDir(path), "preview.png"));
+            return preview > file ? preview : file;
+        }
+        private void StoreThumb(string path, Bitmap image)
+        {
+            Thumb old; if (thumbs.TryGetValue(path, out old)) old.Image.Dispose();
+            thumbs[path] = new Thumb { Stamp = ThumbStamp(path), Image = image };
+        }
         private Bitmap LoadThumb(string path, bool video)
         {
             try
@@ -399,7 +418,7 @@ namespace ParkCapture
         }
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { Native.UnregisterHotKey(Handle, 1); saveTimer.Dispose(); updateTimer.Dispose(); tips.Dispose(); tray.Visible = false; tray.Dispose(); thumbnails.Dispose(); if (doc != null) doc.Dispose(); }
+            if (disposing) { Native.UnregisterHotKey(Handle, 1); saveTimer.Dispose(); updateTimer.Dispose(); tips.Dispose(); tray.Visible = false; tray.Dispose(); foreach (var thumb in thumbs.Values) thumb.Image.Dispose(); thumbs.Clear(); if (doc != null) doc.Dispose(); }
             base.Dispose(disposing);
         }
     }

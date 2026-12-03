@@ -156,8 +156,7 @@ namespace ParkCapture
             search.HandleCreated += delegate { Native.SendMessage(search.Handle, 0x1501, new IntPtr(1), Words.T("캡처 검색", "Search captures")); };
             search.TextChanged += delegate { if (!loading) LoadLibrary(doc == null ? selectedVideo : doc.PathName); };
             tips.SetToolTip(search, Words.T("파일명이나 날짜를 입력하세요. 예: 2026, 10.15", "Search filename or date, e.g. 2026, 10.15")); searchSurface.Controls.Add(search); sidebar.Controls.Add(searchSurface, 0, 4);
-            thumbnails = new ImageList { ImageSize = new Size(206, 114), ColorDepth = ColorDepth.Depth32Bit };
-            library = new CaptureList { Dock = DockStyle.Fill, LargeImageList = thumbnails, MultiSelect = true, HideSelection = false, Margin = Padding.Empty, AccessibleName = Words.T("캡처 보관함", "Capture library") };
+            library = new CaptureList { Dock = DockStyle.Fill, Thumbnail = ThumbnailOf, MultiSelect = true, HideSelection = false, Margin = Padding.Empty, AccessibleName = Words.T("캡처 보관함", "Capture library") };
             library.SelectedIndexChanged += delegate
             {
                 if (loading || library.SelectedItems.Count == 0) return;

@@ -40,6 +40,19 @@ namespace ParkCapture
                 load.Invoke(form, new object[] { null });
                 Func<int, string> pathAt = i => (string)library.Items[i].Tag;
                 Assert(library.Items.Count >= 5 && created.Select((p, i) => pathAt(i) == p).All(x => x), "Test captures are not listed first");
+                // Each item must show its own capture, also after the library is reloaded by a newer capture.
+                Action checkThumbs = delegate
+                {
+                    var thumbnail = ((CaptureList)library).Thumbnail;
+                    for (int i = 0; i < colors.Length; i++)
+                    {
+                        var thumb = thumbnail(pathAt(i)) as Bitmap; Assert(thumb != null, "Thumbnail missing for item " + i);
+                        Color c = thumb.GetPixel(thumb.Width / 2, thumb.Height / 2);
+                        Assert(Math.Abs(c.R - colors[i].R) + Math.Abs(c.G - colors[i].G) + Math.Abs(c.B - colors[i].B) < 12, "Item " + i + " shows another capture's thumbnail");
+                    }
+                };
+                checkThumbs();
+                load.Invoke(form, new object[] { null }); checkThumbs();
 
                 // Plain click selects one and opens it.
                 LibraryClick(library, 0, 0);

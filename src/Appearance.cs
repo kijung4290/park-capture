@@ -157,6 +157,8 @@ namespace ParkCapture
     internal sealed class CaptureList : ListView
     {
         private readonly ImageList rows = new ImageList { ImageSize = new Size(1, 163), ColorDepth = ColorDepth.Depth32Bit };
+        // Returns the cached thumbnail for a capture path; the list does not own the bitmaps.
+        internal Func<string, Image> Thumbnail;
         internal CaptureList()
         {
             DoubleBuffered = true; OwnerDraw = true; View = View.Details; HeaderStyle = ColumnHeaderStyle.None;
@@ -261,8 +263,10 @@ namespace ParkCapture
             {
                 var saved = g.Save(); g.SetClip(imagePath);
                 using (var b = new SolidBrush(Color.White)) g.FillRectangle(b, imageRect);
-                if (LargeImageList != null && e.Item.ImageIndex >= 0 && e.Item.ImageIndex < LargeImageList.Images.Count)
-                    g.DrawImage(LargeImageList.Images[e.Item.ImageIndex], imageRect);
+                // Looked up by file path: in Details view ListViewItem.ImageIndex is clamped to SmallImageList (one row image),
+                // so an index-based lookup showed the newest thumbnail on every item.
+                var thumb = Thumbnail == null ? null : Thumbnail(e.Item.Tag as string ?? "");
+                if (thumb != null) g.DrawImage(thumb, imageRect);
                 g.Restore(saved); using (var p = new Pen(Color.FromArgb(22, 0, 0, 0))) g.DrawPath(p, imagePath);
             }
             string filename = e.Item.Tag as string ?? "";
