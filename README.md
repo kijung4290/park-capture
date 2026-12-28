@@ -115,13 +115,9 @@ Windows에서 영역·창을 캡처하고 설명을 붙이는 개인용 데스�
 
 ## 영상
 
-이 PC에서는 설치되어 있는 FFmpeg를 자동으로 찾아 사용합니다. 다른 PC에서 영상 기능을 쓰려면 **FFmpeg의 `ffmpeg.exe`**를 준비해야 합니다.
+64비트 Windows에서 녹화 또는 영상 편집을 시작하면 FFmpeg가 없는 경우 설치 여부를 묻습니다. 동의하면 [Gyan FFmpeg 9.1 Essentials](https://github.com/GyanD/codexffmpeg/releases/tag/9.1) ZIP(약 114 MB)을 다운로드하고 SHA-256을 확인한 뒤 %LOCALAPPDATA%\ParkCapture\tools\ffmpeg.exe에 저장합니다.
 
-- 설정 → FFmpeg 경로에서 설치된 실행 파일 지정.
-- 또는 프로젝트의 **`tools\ffmpeg.exe`**에 배치.
-- 또는 FFmpeg가 있는 폴더를 PATH에 등록.
-
-FFmpeg가 없더라도 이미지 캡처·편집은 작동합니다. FFmpeg는 이 프로그램에 포함하거나 자동으로 다운로드하지 않습니다. [공식 FFmpeg 다운로드 안내](https://ffmpeg.org/download.html)를 참고하세요.
+수동 설치 시 설정에서 ffmpeg.exe를 지정하거나 앱 폴더, tools 폴더 또는 PATH에 두세요. 이미지 캡처와 편집에는 FFmpeg가 필요 없습니다.
 
 1. 캡처 단축키 → 영역 선택 → 팝업의 **영상 녹화**, 또는 왼쪽 **화면 녹화** → 영역 선택 → Enter.
 2. 작은 녹화 창에서 **일시정지 / 다시 시작 / 녹화 마침**을 사용합니다.

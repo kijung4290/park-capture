@@ -167,6 +167,15 @@ namespace ParkCapture
                 if (Environment.GetEnvironmentVariable("PARKCAPTURE_HEADLESS_TESTS") == "1") report.Add("SKIP Physical screen capture: headless CI; tested locally with an interactive display");
                 else Test("Physical screen capture has requested dimensions", delegate
                 { var screen = System.Windows.Forms.Screen.PrimaryScreen.Bounds; using (var b = Native.ScreenBitmap(new Rectangle(screen.X + 10, screen.Y + 10, 64, 48))) Assert(b.Size == new Size(64, 48), "Screen capture wrong size"); });
+                Test("FFmpeg installer rejects unverified downloads without writing an executable", delegate
+                {
+                    string zip = Path.Combine(root, "invalid.zip"), target = Path.Combine(root, "ffmpeg.exe");
+                    File.WriteAllText(zip, "invalid");
+                    bool rejected = false;
+                    try { FFmpegInstaller.Extract(zip, target); }
+                    catch (InvalidDataException) { rejected = true; }
+                    Assert(rejected && !File.Exists(target), "Unverified download accepted");
+                });
                 string ffmpeg = Video.FindFFmpeg(new Settings());
                 if (ffmpeg == null) report.Add("SKIP Video checks: FFmpeg unavailable");
                 else Test("Video: generate, read duration, trim/speed MP4, GIF dimensions and cancellation", delegate

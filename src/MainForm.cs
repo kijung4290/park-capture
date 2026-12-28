@@ -92,10 +92,10 @@ namespace ParkCapture
         {
             if (capturing || recorder != null || updateInstalling) return;
             if (!SaveCurrent()) return;
-            if (forceVideo && Video.FindFFmpeg(settings) == null) { MessageBox.Show(this, Video.MissingMessage, Text); return; }
             capturing = true;
             try
             {
+                if (forceVideo && FFmpegInstaller.Ensure(this, settings) == null) return;
                 Hide(); await Task.Delay(220);
                 using (var overlay = new CaptureOverlay(!forceVideo))
                 {
@@ -104,7 +104,13 @@ namespace ParkCapture
                     {
                         if (overlay.Result != null) overlay.Result.Dispose();
                         string ffmpeg = Video.FindFFmpeg(settings);
-                        if (ffmpeg == null) { ShowLibrary(); MessageBox.Show(this, Video.MissingMessage, Text); return; }
+                        if (ffmpeg == null)
+                        {
+                            ShowLibrary();
+                            ffmpeg = FFmpegInstaller.Ensure(this, settings);
+                            if (ffmpeg == null) return;
+                            Hide(); await Task.Delay(220);
+                        }
                         recorder = new RecordingForm(ffmpeg, overlay.SelectedScreen, settings.Folder);
                         recorder.FormClosed += delegate
                         {
@@ -262,7 +268,7 @@ namespace ParkCapture
         private void EditVideo()
         {
             if (selectedVideo == null) return;
-            string ffmpeg = Video.FindFFmpeg(settings); if (ffmpeg == null) { MessageBox.Show(this, Video.MissingMessage, Text); return; }
+            string ffmpeg = FFmpegInstaller.Ensure(this, settings); if (ffmpeg == null) return;
             using (var dialog = new VideoDialog(ffmpeg, selectedVideo)) dialog.ShowDialog(this);
             LoadLibrary(selectedVideo);
         }

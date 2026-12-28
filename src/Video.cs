@@ -52,6 +52,8 @@ namespace ParkCapture
             if (!string.IsNullOrWhiteSpace(settings.FFmpegPath)) candidates.Add(settings.FFmpegPath);
             string baseDir = AppDomain.CurrentDomain.BaseDirectory;
             candidates.Add(Path.Combine(baseDir, "tools", "ffmpeg.exe")); candidates.Add(Path.GetFullPath(Path.Combine(baseDir, "..", "tools", "ffmpeg.exe")));
+            candidates.Add(Path.Combine(baseDir, "ffmpeg.exe"));
+            candidates.Add(FFmpegInstaller.Target);
             foreach (string dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';')) if (!string.IsNullOrWhiteSpace(dir)) try { candidates.Add(Path.Combine(dir.Trim('"'), "ffmpeg.exe")); } catch { }
             return candidates.FirstOrDefault(File.Exists);
         }
